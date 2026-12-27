@@ -33,20 +33,20 @@ public class Core {
     catch(Exception e){throw new IllegalStateException("Put "+n+".json in data/",e);}
   }
   static Map<String,Object> dishFrom(Map<String,Object> d){
-    var type=String.valueOf(pick(d,"diet","veg_or_nonveg","type")).toLowerCase();
+    var type=String.valueOf(pick(d,"veg_type","diet","veg_or_nonveg","type")).toLowerCase();
     var name=String.valueOf(d.get("name"));
     boolean veg=type.equals("null")?yes(pick(d,"veg","is_veg")):type.equals("veg");
     boolean egg=type.startsWith("egg")||name.toLowerCase().matches(".*\\b(egg|omelet).*")&&!name.toLowerCase().matches(".*(chicken|mutton|fish|prawn|keema).*");
     return m("id",String.valueOf(pick(d,"id","dish_id")),"restaurant_id",String.valueOf(d.get("restaurant_id")),"name",name,"price",num(d.get("price"),0),
-      "veg",veg,"egg",egg,"jain",yes(pick(d,"jain","jain_friendly","is_jain_friendly")),"spice",String.valueOf(pick(d,"spice_level","spice")),
-      "allergens",list(d.get("allergens")),"known",d.containsKey("allergens"),"prep",num(pick(d,"prep_time","prep_time_min","prep_time_mins"),20));
+            "veg",veg,"egg",egg,"jain",yes(pick(d,"jain","jain_friendly","is_jain_friendly")),"spice",String.valueOf(pick(d,"spice_level","spice")),
+            "allergens",list(d.get("allergens")),"known",d.containsKey("allergens"),"prep",num(pick(d,"prep_minutes","prep_time","prep_time_min","prep_time_mins"),20));
   }
   private void seed(){
     if(db.queryForObject("SELECT COUNT(*) FROM restaurants",Integer.class)>0)return;
     for(var r:load("restaurants")){
       var x=m("id",String.valueOf(pick(r,"id","restaurant_id")),"name",r.get("name"),"city",r.get("city"),"cuisine",list(pick(r,"cuisine","cuisines")),
-        "rating",num(r.get("rating"),0),"lat",num(pick(r,"lat","latitude"),0),"lng",num(pick(r,"lng","lon","longitude"),0),
-        "open",pick(r,"is_open","open"),"opens",pick(r,"opening_time","opens_at"),"closes",pick(r,"closing_time","closes_at"));
+              "rating",num(r.get("rating"),0),"lat",num(pick(r,"lat","latitude"),0),"lng",num(pick(r,"lng","lon","longitude"),0),
+              "open",pick(r,"is_open","open"),"opens",pick(r,"opening_time","opens_at"),"closes",pick(r,"closing_time","closes_at"));
       db.update("INSERT INTO restaurants VALUES(?,?)",x.get("id"),json(x));
     }
     for(var d:load("dishes")){var x=dishFrom(d);db.update("INSERT INTO dishes VALUES(?,?,?)",x.get("id"),x.get("restaurant_id"),json(x));}
@@ -120,10 +120,10 @@ public class Core {
       if(!open(r)||num(r.get("rating"),0)<num(f.get("min_rating"),0)||!city.isEmpty()&&!city.equalsIgnoreCase(String.valueOf(r.get("city"))))continue;
       if(!cuisine.isEmpty()&&list(r.get("cuisine")).stream().noneMatch(c->c.contains(cuisine)))continue;
       var items=safe(u,(String)r.get("id")).stream()
-        .filter(d->num(d.get("price"),0)<=num(f.get("max_price"),num(u.get("budget"),500))&&String.valueOf(d.get("name")).toLowerCase().contains(q))
-        .filter(d->!yes(f.get("veg"))||yes(d.get("veg")))
-        .filter(d->f.get("spice")==null||f.get("spice").toString().equalsIgnoreCase(String.valueOf(d.get("spice"))))
-        .map(d->view(d,r,h)).filter(d->num(d.get("eta_min"),0)<=num(f.get("max_eta_min"),1e9)).limit(5).toList();
+              .filter(d->num(d.get("price"),0)<=num(f.get("max_price"),num(u.get("budget"),500))&&String.valueOf(d.get("name")).toLowerCase().contains(q))
+              .filter(d->!yes(f.get("veg"))||yes(d.get("veg")))
+              .filter(d->f.get("spice")==null||(f.get("spice").toString().matches("(?i)mild|low|1|2")?num(d.get("spice"),0)<=2:num(d.get("spice"),0)>=3))
+              .map(d->view(d,r,h)).filter(d->num(d.get("eta_min"),0)<=num(f.get("max_eta_min"),1e9)).limit(5).toList();
       if(!items.isEmpty())out.add(m("restaurant_id",r.get("id"),"name",r.get("name"),"rating",r.get("rating"),"dishes",items));
     }
     out.sort(Comparator.comparingDouble((Map<String,Object> x)->num(x.get("rating"),0)).reversed());
