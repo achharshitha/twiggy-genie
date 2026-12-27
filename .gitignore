@@ -2,3 +2,5 @@ target/
 *.mv.db
 *.trace.db
 .env
+
+.idea/
